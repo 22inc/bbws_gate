@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AQUAFlow GIS — D.I Baru Bendung Karangdoro</title>
+
+  <!-- Leaflet GIS Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+
+  <!-- Modular CSS -->
+  <link rel="stylesheet" href="./css/variables.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body class="theme-dark">
+  <!-- TOP BAR -->
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-logo">💧</div>
+      <div>
+        <div class="brand-title">AQUAFlow GIS</div>
+        <div class="brand-sub">Sistem Operasi &amp; Aset Irigasi</div>
+      </div>
+    </div>
+
+    <div class="context-selectors">
+      <select id="selectOp" class="input-glass" aria-label="Pilih OP"></select>
+      <select id="selectDi" class="input-glass" aria-label="Pilih D.I"></select>
+      <select id="selectKorsda" class="input-glass" aria-label="Filter KorSDA">
+        <option value="">Semua KorSDA</option>
+        <option value="Bangorejo">KorSDA Bangorejo</option>
+        <option value="Cluring">KorSDA Cluring</option>
+        <option value="Pesanggaran">KorSDA Pesanggaran</option>
+      </select>
+      <span id="badgeMtMode" class="badge badge-accent">MT.3 — Mode Gilir Air</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btnToggleAdmin" class="btn btn-primary" type="button">Mode Admin CRUD</button>
+      <button id="btnExportWa" class="btn btn-ghost" type="button">Salin WA</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="sidebar glass">
+      <nav class="nav-list" id="desktopNav">
+        <button class="nav-item active" data-view="map">Peta Jaringan</button>
+        <button class="nav-item" data-view="gates">Pintu Air (PPA)</button>
+        <button class="nav-item" data-view="segments">Ruas &amp; Pekarya</button>
+        <button class="nav-item" data-view="rotation">Gilir Air (Rotasi)</button>
+        <button class="nav-item" data-view="mt">Pola Tanam (MT)</button>
+        <button class="nav-item" data-view="staff">Petugas POB</button>
+        <button class="nav-item" data-view="reports">Laporan &amp; Analisa</button>
+      </nav>
+
+      <div class="kpi-stack">
+        <div class="kpi-card glass-subtle">
+          <span class="kpi-label">Debit Bendung</span>
+          <strong class="kpi-value" id="kpiBendung">6.420 L/dt</strong>
+        </div>
+        <div class="kpi-card glass-subtle">
+          <span class="kpi-label">Debit Intake</span>
+          <strong class="kpi-value" id="kpiIntake">1.240 L/dt</strong>
+        </div>
+        <div class="kpi-card glass-subtle">
+          <span class="kpi-label">Rasio Kecukupan (k)</span>
+          <strong class="kpi-value" id="kpiRatio">0.83</strong>
+        </div>
+        <div class="kpi-card glass-subtle">
+          <span class="kpi-label">Progres Ruas</span>
+          <strong class="kpi-value" id="kpiProgress">84%</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE -->
+    <main class="stage">
+      <!-- VIEW 1: PETA GIS -->
+      <section id="view-map" class="view active">
+        <div id="mapCanvas" class="map-canvas"></div>
+        <div class="map-legend glass">
+          <div><i class="dot dot-primer"></i> Primer</div>
+          <div><i class="dot dot-sekunder"></i> Sekunder</div>
+          <div><i class="dot dot-aktif"></i> Aktif Gilir</div>
+          <div><i class="dot dot-tunggu"></i> Tunggu Gilir</div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: PINTU AIR (PPA) -->
+      <section id="view-gates" class="view glass panel-page">
+        <div class="panel-header">
+          <h2>Daftar Bangunan &amp; Pintu Air (PPA)</h2>
+          <input id="searchGate" class="input-glass" placeholder="Cari nomenklatur / Kejuron..." />
+        </div>
+        <div id="gatesList" class="card-grid"></div>
+      </section>
+
+      <!-- VIEW 3: RUAS & PEKARYA -->
+      <section id="view-segments" class="view glass panel-page">
+        <div class="panel-header">
+          <h2>Ruas Antar-Pintu &amp; Pemeliharaan (Pekarya)</h2>
+        </div>
+        <div id="segmentsList" class="card-grid"></div>
+      </section>
+
+      <!-- VIEW 4: GILIR AIR -->
+      <section id="view-rotation" class="view glass panel-page">
+        <div class="panel-header">
+          <h2>Jadwal Gilir Air (KorSDA &amp; Kejuron)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kode</th><th>MT</th><th>KorSDA</th><th>Kejuron</th>
+                <th>Periode</th><th>Target (L/dt)</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="rotationTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 5: POLA TANAM (MT) -->
+      <section id="view-mt" class="view glass panel-page">
+        <div class="panel-header">
+          <h2>Kalender Pola Tanam per D.I</h2>
+        </div>
+        <div id="mtList" class="card-grid"></div>
+      </section>
+
+      <!-- VIEW 6: PETUGAS POB -->
+      <section id="view-staff" class="view glass panel-page">
+        <div class="panel-header">
+          <h2>Profil Petugas POB (Pop-Out Portrait)</h2>
+        </div>
+        <div id="staffList" class="staff-grid"></div>
+      </section>
+
+      <!-- VIEW 7: LAPORAN & ANALISA -->
+      <section id="view-reports" class="view glass panel-page">
+        <div class="panel-header">
+          <h2>Analisa Debit &amp; Format Laporan Harian WA</h2>
+        </div>
+        <textarea id="waReportPreview" class="input-glass wa-box" rows="14" readonly></textarea>
+      </section>
+    </main>
+
+    <!-- RIGHT INSPECTOR / ADMIN CRUD DRAWER -->
+    <aside id="inspectorDrawer" class="inspector glass">
+      <div class="inspector-tabs">
+        <button class="tab-btn active" data-tab="inspect">Inspeksi</button>
+        <button class="tab-btn" data-tab="admin">Admin CRUD</button>
+      </div>
+
+      <!-- TAB INSPEKSI -->
+      <div id="tab-inspect" class="tab-content active">
+        <div id="inspectorContent" class="inspector-body">
+          <p class="muted">Klik titik pintu, ruas, atau poligon Kejuron di peta.</p>
+        </div>
+      </div>
+
+      <!-- TAB ADMIN CRUD -->
+      <div id="tab-admin" class="tab-content">
+        <form id="adminGateForm" class="crud-form">
+          <h3>CRUD Pintu &amp; Nomenklatur</h3>
+          <input type="hidden" name="id" />
+          <label>Kode Nomenklatur
+            <input name="nomenklatur" class="input-glass" placeholder="BS-01 / SD-01 / PN-02 / PB-01" required />
+          </label>
+          <div class="row-2">
+            <label>Jenis Pintu
+              <select name="jenis_pintu" class="input-glass">
+                <option value="Sadap">Sadap</option>
+                <option value="Bagi Sadap">Bagi Sadap</option>
+                <option value="Penerus">Penerus</option>
+                <option value="Pembuang">Pembuang</option>
+                <option value="Intake">Intake</option>
+                <option value="Bendung">Bendung</option>
+              </select>
+            </label>
+            <label>Kejuron
+              <input name="kejuron" class="input-glass" placeholder="Karangdoro" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Latitude
+              <input name="lat" class="input-glass" placeholder="-8.4124" />
+            </label>
+            <label>Longitude
+              <input name="lng" class="input-glass" placeholder="114.1872" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Bukaan Rencana (%)
+              <input type="number" name="bukaan_rencana" class="input-glass" value="80" min="0" max="100" />
+            </label>
+            <label>Bukaan Aktual (%)
+              <input type="number" name="bukaan_aktual" class="input-glass" value="80" min="0" max="100" />
+            </label>
+          </div>
+          <label>Deskripsi Teknis
+            <textarea name="deskripsi" class="input-glass" rows="2"></textarea>
+          </label>
+          <label>URL Iframe 360°
+            <input name="iframe_360" class="input-glass" placeholder="https://kuula.co/share/..." />
+          </label>
+          <label>Upload Foto Pintu (>1 file: PNG, WebP, SVG)
+            <input id="inputGatePhotos" type="file" accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml" multiple class="input-glass" />
+          </label>
+          <div id="uploadedPhotosPreview" class="thumb-row"></div>
+          <div class="row-2">
+            <button type="submit" class="btn btn-primary">Simpan Pintu</button>
+            <button type="button" id="btnPickCoord" class="btn btn-ghost">Ambil dari Peta</button>
+          </div>
+        </form>
+
+        <hr class="divider" />
+
+        <div class="crud-form">
+          <h3>Path Saluran &amp; Area Sawah (GeoJSON)</h3>
+          <div class="row-2">
+            <select id="pathCategory" class="input-glass">
+              <option value="Primer">Path Primer</option>
+              <option value="Sekunder">Path Sekunder</option>
+              <option value="Tersier">Path Tersier</option>
+              <option value="Sawah">Area Sawah (Polygon)</option>
+            </select>
+            <button type="button" id="btnSaveLastDrawn" class="btn btn-primary">Simpan Path</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <form id="adminStaffForm" class="crud-form">
+          <h3>Foto Pegawai Pop-Out (PPA / Pekarya)</h3>
+          <input name="nama" class="input-glass" placeholder="Nama Petugas" required />
+          <select name="jabatan" class="input-glass">
+            <option value="PPA">PPA</option>
+            <option value="Pekarya">Pekarya</option>
+            <option value="Korlap">Korlap</option>
+            <option value="Pengamat">Pengamat</option>
+          </select>
+          <input id="inputStaffPopout" type="file" accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml" class="input-glass" />
+          <button type="submit" class="btn btn-primary">Upload &amp; Simpan Pegawai</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MOBILE FLOATING PILL NAV -->
+  <nav class="mobile-nav glass" aria-label="Navigasi HP">
+    <button class="m-nav active" data-view="map">Peta</button>
+    <button class="m-nav" data-view="gates">Pintu</button>
+    <button class="m-nav" data-view="segments">Ruas</button>
+    <button class="m-nav" data-view="rotation">Gilir</button>
+    <button class="m-nav" data-view="staff">POB</button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
